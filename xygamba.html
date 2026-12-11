@@ -2662,74 +2662,118 @@
     function isOnline(acc) {
       return acc && acc.lastSeen && (Date.now() - acc.lastSeen < 60000);
     }
-    function renderAdminUsers(targetId) {
-      const box = document.getElementById(targetId);
-      if (!box) return;
-      const names = Object.keys(state.accounts || {}).sort();
-      if (!names.length) {
-        box.innerHTML = '<div style="color:var(--text-muted);font-size:0.85rem;">No accounts yet</div>';
+async function renderAdminUsers(targetId) {
+  const box = document.getElementById(targetId);
+  if (!box) return;
+
+  const names = Object.keys(state.accounts || {}).sort();
+
+  if (!names.length) {
+    box.innerHTML = '<div style="color:var(--text-muted);font-size:0.85rem;">No accounts yet</div>';
+    return;
+  }
+
+  box.innerHTML = names.map(name => {
+    const acc = state.accounts[name];
+    const online = isOnline(acc);
+    const bal = Number(acc.balance || 0);
+    const info = getLevelInfo(acc.xp || 0);
+
+    return `<div class="admin-user-row" data-user="${name}">
+      <div>
+        <div class="nm">${name} ${name === 'admin' ? '· admin' : ''}</div>
+        <div class="meta">Lv ${info.cur.level} ${info.cur.name} · ${(acc.xp||0).toLocaleString()} XP</div>
+        <div class="${online ? 'online' : 'offline'}">${online ? '● Online' : '○ Offline'}</div>
+      </div>
+      <div style="font-weight:800;color:var(--green);">$${bal.toFixed(2)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <input type="number" step="0.01" placeholder="Amount" data-amt="${name}" />
+        <button class="btn btn-success" data-add="${name}" style="padding:8px 10px;">Add</button>
+        <button class="btn btn-ghost" data-set="${name}" style="padding:8px 10px;">Set</button>
+        <button class="btn btn-ghost" data-wipe="${name}" style="padding:8px 10px;">Wipe</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  async function changeBalance(username, mode, amount) {
+    try {
+      const response = await fetch(location.origin + '/api/accounts/balance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          adminPass: 'xygamba',
+          username,
+          mode,
+          amount
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.ok) {
+        showToast('Server error: ' + (result.error || response.status));
         return;
       }
-      box.innerHTML = names.map(name => {
-        const acc = state.accounts[name];
-        const online = isOnline(acc);
-        const bal = Number(acc.balance || 0);
-        const info = getLevelInfo(acc.xp || 0);
-        return `<div class="admin-user-row" data-user="${name}">
-          <div>
-            <div class="nm">${name} ${name === 'admin' ? '· admin' : ''}</div>
-            <div class="meta">Lv ${info.cur.level} ${info.cur.name} · ${(acc.xp||0).toLocaleString()} XP</div>
-            <div class="${online ? 'online' : 'offline'}">${online ? '● Online' : '○ Offline'}</div>
-          </div>
-          <div style="font-weight:800;color:var(--green);">$${bal.toFixed(2)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-            <input type="number" step="1" placeholder="Amount" data-amt="${name}" />
-            <button class="btn btn-success" data-add="${name}" style="padding:8px 10px;">Add</button>
-            <button class="btn btn-ghost" data-set="${name}" style="padding:8px 10px;">Set</button>
-            <button class="btn btn-ghost" data-wipe="${name}" style="padding:8px 10px;">Wipe</button>
-          </div>
-        </div>`;
-      }).join('');
-      box.querySelectorAll('[data-add]').forEach(btn => {
-        btn.onclick = async () => {
-          const u = btn.getAttribute('data-add');
-          const inp = box.querySelector('input[data-amt="'+u+'"]');
-          const n = parseFloat(inp && inp.value);
-          if (!n || n <= 0) return showToast('Enter amount');
-          const acc = getAccount(u);
-          acc.balance = Math.round(((acc.balance || 0) + n) * 100) / 100;
-          if (state.username === u) state.balance = acc.balance;
-          saveState();
-          await pushAccountsToServer();
-          updateUI(); renderAdminUsers(targetId); showToast('Added to ' + u);
-        };
-      });
-      box.querySelectorAll('[data-set]').forEach(btn => {
-        btn.onclick = async () => {
-          const u = btn.getAttribute('data-set');
-          const inp = box.querySelector('input[data-amt="'+u+'"]');
-          const n = parseFloat(inp && inp.value);
-          if (isNaN(n) || n < 0) return showToast('Enter amount');
-          const acc = getAccount(u);
-          acc.balance = Math.round(n * 100) / 100;
-          if (state.username === u) state.balance = acc.balance;
-          saveState();
-          await pushAccountsToServer();
-          updateUI(); renderAdminUsers(targetId); showToast('Set ' + u + ' balance');
-        };
-      });
-      box.querySelectorAll('[data-wipe]').forEach(btn => {
-        btn.onclick = async () => {
-          const u = btn.getAttribute('data-wipe');
-          const acc = getAccount(u);
-          acc.balance = 0;
-          if (state.username === u) state.balance = 0;
-          saveState();
-          await pushAccountsToServer();
-          updateUI(); renderAdminUsers(targetId); showToast('Wiped ' + u);
-        };
-      });
+
+      // Update the admin browser with the server's confirmed balance.
+      if (state.accounts[username]) {
+        state.accounts[username].balance = Number(result.balance);
+      }
+
+      if (state.username === username) {
+        state.balance = Number(result.balance);
+      }
+
+      localStorage.setItem('xygamba_v2', JSON.stringify(state));
+
+      updateUI();
+      await pullAccountsFromServer();
+      updateUI();
+      renderAdminUsers(targetId);
+
+      showToast('Balance updated for ' + username);
+    } catch (error) {
+      showToast('Could not contact the server');
+      console.error(error);
     }
+  }
+
+  box.querySelectorAll('[data-add]').forEach(btn => {
+    btn.onclick = async () => {
+      const u = btn.getAttribute('data-add');
+      const inp = box.querySelector('input[data-amt="' + u + '"]');
+      const n = parseFloat(inp && inp.value);
+
+      if (!Number.isFinite(n) || n <= 0) {
+        return showToast('Enter a positive amount');
+      }
+
+      await changeBalance(u, 'add', n);
+    };
+  });
+
+  box.querySelectorAll('[data-set]').forEach(btn => {
+    btn.onclick = async () => {
+      const u = btn.getAttribute('data-set');
+      const inp = box.querySelector('input[data-amt="' + u + '"]');
+      const n = parseFloat(inp && inp.value);
+
+      if (!Number.isFinite(n) || n < 0) {
+        return showToast('Enter a valid amount');
+      }
+
+      await changeBalance(u, 'set', n);
+    };
+  });
+
+  box.querySelectorAll('[data-wipe]').forEach(btn => {
+    btn.onclick = async () => {
+      const u = btn.getAttribute('data-wipe');
+      await changeBalance(u, 'wipe', 0);
+    };
+  });
+}
+
     function openSettings() {
       if (!requireLogin()) return;
       updateLevelUI();
