@@ -2562,30 +2562,49 @@
         accountsServerOk = false;
         return false;
       }
+    }    
+async function heartbeatAccount() {
+  if (!state.loggedIn || !state.username) return;
+
+  touchPresence();
+
+  const acc = getAccount(state.username);
+
+  try {
+    const response = await fetch(location.origin + '/api/accounts/heartbeat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: state.username,
+        xp: acc.xp || 0
+      })
+    });
+
+    if (!response.ok) {
+      console.error('Heartbeat failed:', response.status);
+      return;
     }
 
-    async function heartbeatAccount() {
-      if (!state.loggedIn || !state.username) return;
-      touchPresence();
-      // Always update local
-      const acc = getAccount(state.username);
-      acc.balance = state.balance;
-      try {
-        await fetch(location.origin + '/api/accounts/heartbeat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: state.username,
-            balance: state.balance,
-            xp: acc.xp || 0,
-          }),
-        });
-        accountsServerOk = true;
-      } catch (e) {
-        // fallback: full push
-        await pushAccountsToServer();
-      }
+    const result = await response.json();
+
+    if (result.ok && result.balance != null) {
+      const newBalance = Number(result.balance);
+
+      acc.balance = newBalance;
+      state.balance = newBalance;
+
+      localStorage.setItem('xygamba_v2', JSON.stringify(state));
+
+      updateUI();
     }
+
+    accountsServerOk = true;
+  } catch (e) {
+    console.error('Heartbeat error:', e);
+    accountsServerOk = false;
+  }
+}
+
 
     // ========== LEVELS / XP ==========
     // Cumulative XP thresholds to REACH each level (level 1 starts at 0)
