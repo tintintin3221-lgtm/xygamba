@@ -146,21 +146,29 @@ const server = http.createServer(async (req, res) => {
     return send(res, 405, { error: 'method not allowed' });
   }
 
-  // Heartbeat — mark user online
-  if (url === '/api/accounts/heartbeat' && req.method === 'POST') {
-    try {
-      const body = await readBody(req);
-      const u = (body.username || '').trim();
-      if (!u || !accounts[u]) return send(res, 404, { error: 'unknown user' });
-      accounts[u].lastSeen = Date.now();
-      if (body.balance != null) accounts[u].balance = Number(body.balance);
-      if (body.xp != null) accounts[u].xp = Number(body.xp);
-      saveJson(ACCOUNTS_FILE, accounts);
-      return send(res, 200, { ok: true, lastSeen: accounts[u].lastSeen });
-    } catch (e) {
-      return send(res, 400, { error: 'invalid json' });
+  // Heartbeat — mark user online without changing their balance
+if (url === '/api/accounts/heartbeat' && req.method === 'POST') {
+  try {
+    const body = await readBody(req);
+    const u = (body.username || '').trim();
+
+    if (!u || !accounts[u]) {
+      return send(res, 404, { error: 'unknown user' });
     }
+
+    accounts[u].lastSeen = Date.now();
+
+    saveJson(ACCOUNTS_FILE, accounts);
+
+    return send(res, 200, {
+      ok: true,
+      lastSeen: accounts[u].lastSeen,
+      balance: accounts[u].balance
+    });
+  } catch (e) {
+    return send(res, 400, { error: 'invalid json' });
   }
+}
 
   // Admin set balance
   if (url === '/api/accounts/balance' && req.method === 'POST') {
