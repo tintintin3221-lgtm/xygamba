@@ -2530,7 +2530,9 @@ async function doAuth() {
     updateUI();
     closeAuth();
     showToast('Account created: ' + u);
-  } else {
+  }
+}
+    else {
     await pullAccountsFromServer();
 
     const acc = state.accounts[u];
