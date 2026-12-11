@@ -2262,10 +2262,6 @@
         <button class="btn btn-ghost" id="settingsCancel">Close</button>
         <button class="btn btn-primary" id="settingsSave">Save password</button>
       </div>
-      <div id="adminUsersPanel" class="admin-users" style="display:none;">
-        <div class="section-header" style="margin:16px 0 10px;"><h2 style="font-size:1rem;">Players online / balances</h2></div>
-        <div id="adminUsersList"></div>
-      </div>
     </div>
   </div>
 
@@ -2338,8 +2334,12 @@
         state.accounts[state.username] = state.accounts[state.username] || {};
         state.accounts[state.username].balance = state.balance;
         state.accounts[state.username].pass = state.accounts[state.username].pass || '123';
+        if (state.accounts[state.username].xp == null) state.accounts[state.username].xp = 0;
+        state.accounts[state.username].lastSeen = Date.now();
       }
       localStorage.setItem('xygamba_v2', JSON.stringify(state));
+      // Shared file on server (when using battle-server.js)
+      pushAccountsToServer();
     }
     function formatMoney(n) {
       return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2421,14 +2421,19 @@
       if (after) after();
     }
     function showHome() { showView('homeView'); }
-    function showDashboard() {
+    async function showDashboard() {
       if (!requireLogin()) return;
       if (state.username !== 'admin') return showToast('Dashboard is admin only');
-      showView('dashboardView', () => {
+      showView('dashboardView', async () => {
+        await pullAccountsFromServer();
         if ($('#dashAdminUsers')) {
           $('#dashAdminUsers').style.display = '';
           renderAdminUsers('dashAdminUsersList');
         }
+        const note = document.getElementById('accountsSyncNote');
+        if (note) note.textContent = accountsServerOk
+          ? 'Synced from server accounts.json'
+          : 'Server offline — showing local accounts only. Run: node battle-server.js';
       });
     }
     function isAdmin() { return state.loggedIn && state.username === 'admin'; }
@@ -2487,12 +2492,13 @@
         if (state.accounts[u]) { $('#loginError').textContent = 'Username taken.'; $('#loginError').classList.add('show'); return; }
         state.accounts[u] = { pass: p, balance: 0, xp: 0, lastSeen: Date.now() };
         state.loggedIn = true; state.username = u; state.balance = 0;
-        saveState(); updateUI(); closeAuth(); showToast('Account created: ' + u);
+        saveState(); pushAccountsToServer(); updateUI(); closeAuth(); showToast('Account created: ' + u);
       } else {
         const acc = state.accounts[u];
         if (!acc || acc.pass !== p) { $('#loginError').textContent = 'Invalid username or password.'; $('#loginError').classList.add('show'); return; }
         state.loggedIn = true; state.username = u; state.balance = acc.balance || 0;
-        saveState(); updateUI(); closeAuth(); showToast('Welcome, ' + u);
+        acc.lastSeen = Date.now();
+        saveState(); pushAccountsToServer(); heartbeatAccount(); updateUI(); closeAuth(); showToast('Welcome, ' + u);
       }
     }
     function doLogout() {
@@ -2505,6 +2511,80 @@
       if (!n || n <= 0) return;
       state.balance = Math.round((state.balance + n) * 100) / 100;
       saveState(); updateUI(); showToast('Added ' + formatMoney(n));
+    }
+
+
+    // ========== SHARED ACCOUNTS (server file accounts.json) ==========
+    const ACCOUNTS_API = (window.ACCOUNTS_API || (location.origin + '/api/accounts'));
+    let accountsServerOk = false;
+
+    async function pullAccountsFromServer() {
+      try {
+        const r = await fetch(ACCOUNTS_API, { cache: 'no-store' });
+        if (!r.ok) throw new Error('status');
+        const data = await r.json();
+        if (!data || typeof data !== 'object') return false;
+        accountsServerOk = true;
+        // Merge server accounts into local state
+        state.accounts = state.accounts || {};
+        for (const [name, acc] of Object.entries(data)) {
+          if (!acc || typeof acc !== 'object') continue;
+          const prev = state.accounts[name] || {};
+          state.accounts[name] = {
+            pass: acc.pass != null ? acc.pass : prev.pass || '',
+            balance: acc.balance != null ? Number(acc.balance) : (prev.balance || 0),
+            xp: acc.xp != null ? Number(acc.xp) : (prev.xp || 0),
+            lastSeen: acc.lastSeen != null ? Number(acc.lastSeen) : (prev.lastSeen || 0),
+          };
+        }
+        // Keep logged-in balance in sync if server is source of truth for that user
+        if (state.loggedIn && state.username && state.accounts[state.username]) {
+          // Prefer higher lastSeen side for balance of other users; for self keep local session balance
+          // unless we just loaded
+        }
+        return true;
+      } catch (e) {
+        accountsServerOk = false;
+        return false;
+      }
+    }
+
+    async function pushAccountsToServer() {
+      try {
+        const r = await fetch(ACCOUNTS_API, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state.accounts || {}),
+        });
+        accountsServerOk = r.ok;
+        return r.ok;
+      } catch (e) {
+        accountsServerOk = false;
+        return false;
+      }
+    }
+
+    async function heartbeatAccount() {
+      if (!state.loggedIn || !state.username) return;
+      touchPresence();
+      // Always update local
+      const acc = getAccount(state.username);
+      acc.balance = state.balance;
+      try {
+        await fetch(location.origin + '/api/accounts/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: state.username,
+            balance: state.balance,
+            xp: acc.xp || 0,
+          }),
+        });
+        accountsServerOk = true;
+      } catch (e) {
+        // fallback: full push
+        await pushAccountsToServer();
+      }
     }
 
     // ========== LEVELS / XP ==========
@@ -2580,7 +2660,7 @@
       acc.balance = state.balance;
     }
     function isOnline(acc) {
-      return acc && acc.lastSeen && (Date.now() - acc.lastSeen < 120000);
+      return acc && acc.lastSeen && (Date.now() - acc.lastSeen < 60000);
     }
     function renderAdminUsers(targetId) {
       const box = document.getElementById(targetId);
@@ -2611,7 +2691,7 @@
         </div>`;
       }).join('');
       box.querySelectorAll('[data-add]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
           const u = btn.getAttribute('data-add');
           const inp = box.querySelector('input[data-amt="'+u+'"]');
           const n = parseFloat(inp && inp.value);
@@ -2619,11 +2699,13 @@
           const acc = getAccount(u);
           acc.balance = Math.round(((acc.balance || 0) + n) * 100) / 100;
           if (state.username === u) state.balance = acc.balance;
-          saveState(); updateUI(); renderAdminUsers(targetId); showToast('Added to ' + u);
+          saveState();
+          await pushAccountsToServer();
+          updateUI(); renderAdminUsers(targetId); showToast('Added to ' + u);
         };
       });
       box.querySelectorAll('[data-set]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
           const u = btn.getAttribute('data-set');
           const inp = box.querySelector('input[data-amt="'+u+'"]');
           const n = parseFloat(inp && inp.value);
@@ -2631,16 +2713,20 @@
           const acc = getAccount(u);
           acc.balance = Math.round(n * 100) / 100;
           if (state.username === u) state.balance = acc.balance;
-          saveState(); updateUI(); renderAdminUsers(targetId); showToast('Set ' + u + ' balance');
+          saveState();
+          await pushAccountsToServer();
+          updateUI(); renderAdminUsers(targetId); showToast('Set ' + u + ' balance');
         };
       });
       box.querySelectorAll('[data-wipe]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
           const u = btn.getAttribute('data-wipe');
           const acc = getAccount(u);
           acc.balance = 0;
           if (state.username === u) state.balance = 0;
-          saveState(); updateUI(); renderAdminUsers(targetId); showToast('Wiped ' + u);
+          saveState();
+          await pushAccountsToServer();
+          updateUI(); renderAdminUsers(targetId); showToast('Wiped ' + u);
         };
       });
     }
@@ -2652,13 +2738,6 @@
       $('#setCurPass').value = '';
       $('#setNewPass').value = '';
       $('#setNewPass2').value = '';
-      const adminPanel = $('#adminUsersPanel');
-      if (isAdmin()) {
-        adminPanel.style.display = '';
-        renderAdminUsers('adminUsersList');
-      } else {
-        adminPanel.style.display = 'none';
-      }
       $('#settingsOverlay').classList.add('open');
     }
     function closeSettings() { $('#settingsOverlay').classList.remove('open'); }
@@ -6558,7 +6637,28 @@
     // Init
     loadState();
     initLayoutToggle();
-    setInterval(() => { if (state.loggedIn) { touchPresence(); saveState(); } }, 30000);
+    pullAccountsFromServer().then(() => {
+      if (state.loggedIn && state.username && state.accounts[state.username]) {
+        // keep session balance; ensure account exists on server
+        pushAccountsToServer();
+      }
+      updateUI();
+    });
+    setInterval(() => { heartbeatAccount(); }, 15000);
+    setInterval(async () => {
+      if (state.username === 'admin' && $('#dashboardView') && $('#dashboardView').style.display === 'block') {
+        await pullAccountsFromServer();
+        renderAdminUsers('dashAdminUsersList');
+      }
+    }, 10000);
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'refreshAccountsBtn') {
+        pullAccountsFromServer().then(() => {
+          renderAdminUsers('dashAdminUsersList');
+          showToast(accountsServerOk ? 'Accounts refreshed' : 'Server not reachable');
+        });
+      }
+    });
     renderGames();
     updateUI();
     minesState.payouts = calculatePayouts(25);
