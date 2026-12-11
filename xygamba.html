@@ -125,6 +125,77 @@
     }
     .nav-tab.active { background: var(--accent); color: white; }
     .header-right { display: flex; align-items: center; gap: 12px; z-index: 2; }
+
+    /* Profile avatar + XP */
+    .profile-wrap {
+      display: flex; align-items: center; gap: 10px; position: relative;
+    }
+    .avatar-btn {
+      width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border);
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.15rem; cursor: pointer; padding: 0; overflow: hidden;
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.25);
+    }
+    .avatar-btn:hover { filter: brightness(1.08); }
+    .avatar-menu {
+      display: none; position: absolute; top: calc(100% + 8px); right: 0;
+      min-width: 180px; background: #151c2c; border: 1px solid #2a3548;
+      border-radius: 12px; padding: 6px; z-index: 200;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .avatar-menu.open { display: block; animation: fadeUp 0.15s ease; }
+    .avatar-menu button {
+      width: 100%; text-align: left; border: none; background: transparent;
+      color: var(--text); font-family: inherit; font-weight: 700; font-size: 0.88rem;
+      padding: 10px 12px; border-radius: 8px; cursor: pointer;
+    }
+    .avatar-menu button:hover { background: #1e293b; }
+    .xp-mini {
+      display: flex; flex-direction: column; gap: 3px; min-width: 90px;
+    }
+    .xp-mini-label {
+      font-size: 0.68rem; font-weight: 800; color: var(--text-muted); white-space: nowrap;
+    }
+    .xp-mini-bar {
+      height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden;
+      border: 1px solid #2a3548; width: 100%;
+    }
+    .xp-mini-bar > i {
+      display: block; height: 100%; width: 0%;
+      background: linear-gradient(90deg, #2563eb, #60a5fa);
+      border-radius: 99px; transition: width 0.35s ease;
+    }
+    body.mobile .xp-mini { min-width: 70px; }
+    body.mobile .avatar-btn { width: 36px; height: 36px; }
+    .settings-level {
+      margin: 12px 0 18px; padding: 12px; background: #121820; border-radius: 12px;
+      border: 1px solid #243044;
+    }
+    .settings-level .lvl-name { font-weight: 800; margin-bottom: 6px; }
+    .settings-level .lvl-xp { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+    .xp-bar-lg {
+      height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; border: 1px solid #2a3548;
+    }
+    .xp-bar-lg > i {
+      display: block; height: 100%; background: linear-gradient(90deg, #1d4ed8, #3b82f6, #93c5fd);
+      border-radius: 99px; transition: width 0.35s ease;
+    }
+    .admin-users { margin-top: 18px; }
+    .admin-user-row {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center;
+      padding: 10px; background: #151c2c; border: 1px solid #243044; border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .admin-user-row .nm { font-weight: 800; }
+    .admin-user-row .meta { font-size: 0.75rem; color: var(--text-muted); }
+    .admin-user-row .online { color: var(--green); font-weight: 800; font-size: 0.75rem; }
+    .admin-user-row .offline { color: var(--text-muted); font-size: 0.75rem; }
+    .admin-user-row input {
+      width: 100px; background: #0f172a; border: 1px solid #2a3548; border-radius: 8px;
+      color: var(--text); padding: 8px; font-family: inherit;
+    }
+
     .balance-pill {
       display: flex; align-items: center; gap: 8px; background: var(--bg-3);
       border: 1px solid var(--border); padding: 8px 16px; border-radius: 10px;
@@ -1457,8 +1528,18 @@
       </div>
       <div class="header-actions" id="loggedActions" style="display:none;">
         <button class="btn btn-ghost" id="withdrawBtn">Withdraw</button>
-        <button class="btn btn-ghost" id="historyBtn">History</button>
-        <button class="btn btn-ghost" id="logoutBtn">Sign Out</button>
+        <div class="profile-wrap" id="profileWrap">
+          <div class="xp-mini" title="Level progress">
+            <div class="xp-mini-label" id="xpMiniLabel">Lv 1 · Starter</div>
+            <div class="xp-mini-bar"><i id="xpMiniFill"></i></div>
+          </div>
+          <button type="button" class="avatar-btn" id="avatarBtn" title="Account">🎲</button>
+          <div class="avatar-menu" id="avatarMenu">
+            <button type="button" id="menuSettings">Settings</button>
+            <button type="button" id="menuHistory">History</button>
+            <button type="button" id="menuLogout">Sign Out</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -2154,8 +2235,38 @@
             <button data-amt="1000">+$1000</button>
           </div>
         </div>
+        <div id="dashAdminUsers" class="admin-users" style="display:none;">
+          <div class="section-header" style="margin-top:20px;"><h2 style="font-size:1.1rem;">All accounts</h2></div>
+          <div id="dashAdminUsersList"></div>
+        </div>
       </div>
     </main>
+  </div>
+
+
+  <!-- Settings Modal -->
+  <div class="overlay" id="settingsOverlay">
+    <div class="modal" style="max-width:440px;">
+      <h2>Settings</h2>
+      <p class="subtitle">Account & progress</p>
+      <div class="settings-level">
+        <div class="lvl-name" id="settingsLevelName">Level 1 · Starter</div>
+        <div class="lvl-xp" id="settingsLevelXp">0 / 5,000 XP</div>
+        <div class="xp-bar-lg"><i id="settingsXpFill"></i></div>
+      </div>
+      <div class="form-group"><label>Current password</label><input type="password" id="setCurPass" autocomplete="current-password"/></div>
+      <div class="form-group"><label>New password</label><input type="password" id="setNewPass" autocomplete="new-password"/></div>
+      <div class="form-group"><label>Confirm new password</label><input type="password" id="setNewPass2" autocomplete="new-password"/></div>
+      <div class="modal-error" id="settingsError"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="settingsCancel">Close</button>
+        <button class="btn btn-primary" id="settingsSave">Save password</button>
+      </div>
+      <div id="adminUsersPanel" class="admin-users" style="display:none;">
+        <div class="section-header" style="margin:16px 0 10px;"><h2 style="font-size:1rem;">Players online / balances</h2></div>
+        <div id="adminUsersList"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Login Modal -->
@@ -2267,10 +2378,19 @@
         $('#headerActions').style.display = 'none';
         $('#loggedActions').style.display = 'flex';
         $('#heroRegister').style.display = 'none';
+        touchPresence();
+        updateLevelUI();
+        if (isAdmin() && $('#dashAdminUsers')) {
+          $('#dashAdminUsers').style.display = '';
+          renderAdminUsers('dashAdminUsersList');
+        } else if ($('#dashAdminUsers')) {
+          $('#dashAdminUsers').style.display = 'none';
+        }
       } else {
         $('#headerActions').style.display = 'flex';
         $('#loggedActions').style.display = 'none';
         $('#heroRegister').style.display = '';
+        toggleAvatarMenu(false);
       }
     }
     function showToast(msg) {
@@ -2304,7 +2424,12 @@
     function showDashboard() {
       if (!requireLogin()) return;
       if (state.username !== 'admin') return showToast('Dashboard is admin only');
-      showView('dashboardView');
+      showView('dashboardView', () => {
+        if ($('#dashAdminUsers')) {
+          $('#dashAdminUsers').style.display = '';
+          renderAdminUsers('dashAdminUsersList');
+        }
+      });
     }
     function isAdmin() { return state.loggedIn && state.username === 'admin'; }
     function showMines() { showView('minesView', minesReset); }
@@ -2360,7 +2485,7 @@
       if (!u || !p) { $('#loginError').textContent = 'Fill in all fields.'; $('#loginError').classList.add('show'); return; }
       if (authMode === 'register') {
         if (state.accounts[u]) { $('#loginError').textContent = 'Username taken.'; $('#loginError').classList.add('show'); return; }
-        state.accounts[u] = { pass: p, balance: 0 };
+        state.accounts[u] = { pass: p, balance: 0, xp: 0, lastSeen: Date.now() };
         state.loggedIn = true; state.username = u; state.balance = 0;
         saveState(); updateUI(); closeAuth(); showToast('Account created: ' + u);
       } else {
@@ -2381,6 +2506,192 @@
       state.balance = Math.round((state.balance + n) * 100) / 100;
       saveState(); updateUI(); showToast('Added ' + formatMoney(n));
     }
+
+    // ========== LEVELS / XP ==========
+    // Cumulative XP thresholds to REACH each level (level 1 starts at 0)
+    const LEVELS = [
+      { level: 1, name: 'Starter', xp: 0 },
+      { level: 2, name: 'Advanced Gambler', xp: 5000 },
+      { level: 3, name: 'Risk Taker', xp: 20000 },
+      { level: 4, name: 'High Roller', xp: 50000 },
+      { level: 5, name: 'Table Captain', xp: 150000 },
+      { level: 6, name: 'High Stakes', xp: 400000 },
+      { level: 7, name: 'Elite Grinder', xp: 1000000 },
+      { level: 8, name: 'Casino Legend', xp: 2500000 },
+      { level: 9, name: 'Shadow Whale', xp: 5000000 },
+      { level: 10, name: "XY's Best", xp: 10000000 },
+    ];
+    function getAccount(u) {
+      if (!u) return null;
+      state.accounts[u] = state.accounts[u] || { pass: '', balance: 0, xp: 0 };
+      if (state.accounts[u].xp == null) state.accounts[u].xp = 0;
+      return state.accounts[u];
+    }
+    function getLevelInfo(xp) {
+      xp = Math.max(0, Number(xp) || 0);
+      let cur = LEVELS[0];
+      for (let i = 0; i < LEVELS.length; i++) {
+        if (xp >= LEVELS[i].xp) cur = LEVELS[i];
+      }
+      const next = LEVELS.find(l => l.level === cur.level + 1) || null;
+      const floor = cur.xp;
+      const ceil = next ? next.xp : cur.xp;
+      const span = Math.max(1, ceil - floor);
+      const into = Math.min(span, Math.max(0, xp - floor));
+      const pct = next ? Math.min(100, (into / span) * 100) : 100;
+      return { cur, next, xp, pct, floor, ceil };
+    }
+    function awardXP(betAmount) {
+      if (!state.loggedIn || !state.username) return;
+      const add = Math.floor(Math.max(0, Number(betAmount) || 0) * 5); // $1 = 5 XP
+      if (add <= 0) return;
+      const acc = getAccount(state.username);
+      const before = getLevelInfo(acc.xp || 0);
+      acc.xp = (acc.xp || 0) + add;
+      const after = getLevelInfo(acc.xp);
+      if (after.cur.level > before.cur.level) {
+        showToast('Level up! ' + after.cur.name);
+      }
+      touchPresence();
+      saveState();
+      updateLevelUI();
+    }
+    function updateLevelUI() {
+      if (!state.loggedIn || !state.username) return;
+      const acc = getAccount(state.username);
+      const info = getLevelInfo(acc.xp || 0);
+      const label = 'Lv ' + info.cur.level + ' · ' + info.cur.name;
+      if ($('#xpMiniLabel')) $('#xpMiniLabel').textContent = label;
+      if ($('#xpMiniFill')) $('#xpMiniFill').style.width = info.pct.toFixed(1) + '%';
+      if ($('#settingsLevelName')) $('#settingsLevelName').textContent = label;
+      if ($('#settingsLevelXp')) {
+        if (info.next) {
+          $('#settingsLevelXp').textContent = info.xp.toLocaleString() + ' / ' + info.ceil.toLocaleString() + ' XP';
+        } else {
+          $('#settingsLevelXp').textContent = info.xp.toLocaleString() + ' XP · MAX LEVEL';
+        }
+      }
+      if ($('#settingsXpFill')) $('#settingsXpFill').style.width = info.pct.toFixed(1) + '%';
+    }
+    function touchPresence() {
+      if (!state.loggedIn || !state.username) return;
+      const acc = getAccount(state.username);
+      acc.lastSeen = Date.now();
+      acc.balance = state.balance;
+    }
+    function isOnline(acc) {
+      return acc && acc.lastSeen && (Date.now() - acc.lastSeen < 120000);
+    }
+    function renderAdminUsers(targetId) {
+      const box = document.getElementById(targetId);
+      if (!box) return;
+      const names = Object.keys(state.accounts || {}).sort();
+      if (!names.length) {
+        box.innerHTML = '<div style="color:var(--text-muted);font-size:0.85rem;">No accounts yet</div>';
+        return;
+      }
+      box.innerHTML = names.map(name => {
+        const acc = state.accounts[name];
+        const online = isOnline(acc);
+        const bal = Number(acc.balance || 0);
+        const info = getLevelInfo(acc.xp || 0);
+        return `<div class="admin-user-row" data-user="${name}">
+          <div>
+            <div class="nm">${name} ${name === 'admin' ? '· admin' : ''}</div>
+            <div class="meta">Lv ${info.cur.level} ${info.cur.name} · ${(acc.xp||0).toLocaleString()} XP</div>
+            <div class="${online ? 'online' : 'offline'}">${online ? '● Online' : '○ Offline'}</div>
+          </div>
+          <div style="font-weight:800;color:var(--green);">$${bal.toFixed(2)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+            <input type="number" step="1" placeholder="Amount" data-amt="${name}" />
+            <button class="btn btn-success" data-add="${name}" style="padding:8px 10px;">Add</button>
+            <button class="btn btn-ghost" data-set="${name}" style="padding:8px 10px;">Set</button>
+            <button class="btn btn-ghost" data-wipe="${name}" style="padding:8px 10px;">Wipe</button>
+          </div>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-add]').forEach(btn => {
+        btn.onclick = () => {
+          const u = btn.getAttribute('data-add');
+          const inp = box.querySelector('input[data-amt="'+u+'"]');
+          const n = parseFloat(inp && inp.value);
+          if (!n || n <= 0) return showToast('Enter amount');
+          const acc = getAccount(u);
+          acc.balance = Math.round(((acc.balance || 0) + n) * 100) / 100;
+          if (state.username === u) state.balance = acc.balance;
+          saveState(); updateUI(); renderAdminUsers(targetId); showToast('Added to ' + u);
+        };
+      });
+      box.querySelectorAll('[data-set]').forEach(btn => {
+        btn.onclick = () => {
+          const u = btn.getAttribute('data-set');
+          const inp = box.querySelector('input[data-amt="'+u+'"]');
+          const n = parseFloat(inp && inp.value);
+          if (isNaN(n) || n < 0) return showToast('Enter amount');
+          const acc = getAccount(u);
+          acc.balance = Math.round(n * 100) / 100;
+          if (state.username === u) state.balance = acc.balance;
+          saveState(); updateUI(); renderAdminUsers(targetId); showToast('Set ' + u + ' balance');
+        };
+      });
+      box.querySelectorAll('[data-wipe]').forEach(btn => {
+        btn.onclick = () => {
+          const u = btn.getAttribute('data-wipe');
+          const acc = getAccount(u);
+          acc.balance = 0;
+          if (state.username === u) state.balance = 0;
+          saveState(); updateUI(); renderAdminUsers(targetId); showToast('Wiped ' + u);
+        };
+      });
+    }
+    function openSettings() {
+      if (!requireLogin()) return;
+      updateLevelUI();
+      $('#settingsError').textContent = '';
+      $('#settingsError').classList.remove('show');
+      $('#setCurPass').value = '';
+      $('#setNewPass').value = '';
+      $('#setNewPass2').value = '';
+      const adminPanel = $('#adminUsersPanel');
+      if (isAdmin()) {
+        adminPanel.style.display = '';
+        renderAdminUsers('adminUsersList');
+      } else {
+        adminPanel.style.display = 'none';
+      }
+      $('#settingsOverlay').classList.add('open');
+    }
+    function closeSettings() { $('#settingsOverlay').classList.remove('open'); }
+    function savePassword() {
+      const cur = $('#setCurPass').value;
+      const n1 = $('#setNewPass').value;
+      const n2 = $('#setNewPass2').value;
+      const err = $('#settingsError');
+      err.classList.remove('show');
+      const acc = getAccount(state.username);
+      if (!cur || acc.pass !== cur) {
+        err.textContent = 'Current password is wrong.'; err.classList.add('show'); return;
+      }
+      if (!n1 || n1.length < 3) {
+        err.textContent = 'New password too short.'; err.classList.add('show'); return;
+      }
+      if (n1 !== n2) {
+        err.textContent = 'New passwords do not match.'; err.classList.add('show'); return;
+      }
+      acc.pass = n1;
+      saveState();
+      showToast('Password updated');
+      closeSettings();
+    }
+    function toggleAvatarMenu(force) {
+      const menu = $('#avatarMenu');
+      if (!menu) return;
+      if (force === false) menu.classList.remove('open');
+      else if (force === true) menu.classList.add('open');
+      else menu.classList.toggle('open');
+    }
+
+
 
     // ========== MINES ==========
     function calculatePayouts(tiles) {
@@ -2446,6 +2757,7 @@
       if (!bet || bet <= 0) return showToast('Invalid bet');
       if (bet > state.balance) return showToast('Insufficient balance');
       state.balance = Math.round((state.balance - bet) * 100) / 100;
+      awardXP(bet);
       saveState(); updateUI();
       minesState.active = true; minesState.bet = bet;
       minesState.mineCount = parseInt($('#minesCount').value, 10);
@@ -2533,6 +2845,7 @@
       const bet = parseFloat($('#towerBet').value);
       if (!bet || bet <= 0) return showToast('Invalid bet');
       if (bet > state.balance) return showToast('Insufficient balance');
+      awardXP(bet);
       state.balance = Math.round((state.balance - bet) * 100) / 100;
       saveState(); updateUI();
       const diff = $('#towerDiff').value;
@@ -2624,6 +2937,7 @@
       if (!bet || bet <= 0) return showToast('Invalid bet');
       if (bet > state.balance) return showToast('Insufficient balance');
       state.balance = Math.round((state.balance - bet) * 100) / 100;
+      awardXP(bet);
       saveState(); updateUI();
       cfState.active = true; cfState.awaitingFlip = true; cfState.bet = bet; cfState.wins = 0;
       $('#cfBetBtn').style.display = 'none';
@@ -2872,6 +3186,7 @@
       if (!bet || bet <= 0) return showToast('Invalid bet');
       if (bet > state.balance) return showToast('Insufficient balance');
       state.balance = Math.round((state.balance - bet) * 100) / 100;
+      awardXP(bet);
       saveState(); updateUI();
       kenoState.playing = true;
       const pool = Array.from({length:40}, (_,i) => i+1);
@@ -5056,6 +5371,7 @@
       if (!c || casesState.spinning) return;
       if (state.balance < c.price) return showToast('Insufficient balance');
       state.balance = Math.round((state.balance - c.price) * 100) / 100;
+      awardXP(c.price);
       saveState(); updateUI();
       casesState.spinning = true;
       $('#caseOpenBtn').disabled = true;
@@ -5468,6 +5784,7 @@
       if (!bet || bet <= 0) return showToast('Invalid bet');
       if (bet > state.balance) return showToast('Insufficient balance');
       state.balance = Math.round((state.balance - bet) * 100) / 100;
+      awardXP(bet);
       saveState(); updateUI();
       bjState.active = true;
       bjState.bet = bet;
@@ -5554,16 +5871,25 @@
     $('#loginSubmit').onclick = doAuth;
     $('#loginPass').onkeydown = e => { if (e.key==='Enter') doAuth(); };
     $('#loginOverlay').onclick = e => { if (e.target===$('#loginOverlay')) closeAuth(); };
-    $('#logoutBtn').onclick = doLogout;
     $('#dashLogout').onclick = doLogout;
+    // Avatar menu
+    $('#avatarBtn').onclick = (e) => { e.stopPropagation(); toggleAvatarMenu(); };
+    $('#menuSettings').onclick = () => { toggleAvatarMenu(false); openSettings(); };
+    $('#menuHistory').onclick = () => { toggleAvatarMenu(false); showHistory(); };
+    $('#menuLogout').onclick = () => { toggleAvatarMenu(false); doLogout(); };
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#profileWrap')) toggleAvatarMenu(false);
+    });
+    $('#settingsCancel').onclick = closeSettings;
+    $('#settingsSave').onclick = savePassword;
+    $('#settingsOverlay').onclick = (e) => { if (e.target.id === 'settingsOverlay') closeSettings(); };
     $('#dashNavItem').onclick = e => { e.preventDefault(); showDashboard(); };
     $('#logoHome').onclick = e => { e.preventDefault(); showHome(); };
     $('#navOriginals').onclick = e => { e.preventDefault(); showHome(); };
     $('#navRewards').onclick = e => { e.preventDefault(); showRewards(); };
     $('#navPromo').onclick = e => { e.preventDefault(); showPromo(); };
     $('#withdrawBtn').onclick = showWithdraw;
-    $('#historyBtn').onclick = showHistory;
-    $('#addFundsBtn').onclick = () => addFunds($('#fundAmount').value);
+        $('#addFundsBtn').onclick = () => addFunds($('#fundAmount').value);
     $$('.quick-amounts button').forEach(b => b.onclick = () => { $('#fundAmount').value = b.dataset.amt; addFunds(b.dataset.amt); });
     $('#searchInput').oninput = e => renderGames(e.target.value);
     $('#adventBanner').onclick = () => showToast('Advent Calendar — Coming soon!');
@@ -6232,6 +6558,7 @@
     // Init
     loadState();
     initLayoutToggle();
+    setInterval(() => { if (state.loggedIn) { touchPresence(); saveState(); } }, 30000);
     renderGames();
     updateUI();
     minesState.payouts = calculatePayouts(25);
