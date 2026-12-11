@@ -2601,6 +2601,36 @@ async function heartbeatAccount() {
     accountsServerOk = false;
   }
 }
+async function syncMyBalanceFromServer() {
+  if (!state.loggedIn || !state.username) return;
+
+  try {
+    const response = await fetch(ACCOUNTS_API, {
+      cache: 'no-store'
+    });
+
+    if (!response.ok) return;
+
+    const accounts = await response.json();
+    const serverAccount = accounts[state.username];
+
+    if (!serverAccount || serverAccount.balance == null) return;
+
+    const newBalance = Number(serverAccount.balance);
+    if (!Number.isFinite(newBalance)) return;
+
+    if (Number(state.balance) !== newBalance) {
+      state.balance = newBalance;
+      getAccount(state.username).balance = newBalance;
+
+      localStorage.setItem('xygamba_v2', JSON.stringify(state));
+      updateUI({ silentWin: true });
+    }
+  } catch (error) {
+    console.error('Balance sync failed:', error);
+  }
+}
+
     // ========== LEVELS / XP ==========
     // Cumulative XP thresholds to REACH each level (level 1 starts at 0)
     const LEVELS = [
@@ -6703,6 +6733,7 @@ async function renderAdminUsers(targetId) {
       updateUI();
     });
     setInterval(() => { heartbeatAccount(); }, 15000);
+    setInterval(() => { syncMyBalanceFromServer(); }, 1000);
     setInterval(async () => {
       if (state.username === 'admin' && $('#dashboardView') && $('#dashboardView').style.display === 'block') {
         await pullAccountsFromServer();
