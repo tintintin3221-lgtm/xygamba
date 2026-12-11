@@ -132,7 +132,9 @@ const server = http.createServer(async (req, res) => {
             pass: data.pass != null ? data.pass : prev.pass || '',
             balance: data.balance != null ? Number(data.balance) : (prev.balance || 0),
             xp: data.xp != null ? Number(data.xp) : (prev.xp || 0),
-            lastSeen: data.lastSeen != null ? Number(data.lastSeen) : (prev.lastSeen || 0),
+            lastSeen: Math.max(
+  Number(prev.lastSeen) || 0,
+  Number(data.lastSeen) || 0),
           };
         }
         ensureAdmin();
