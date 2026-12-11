@@ -1,0 +1,13 @@
+{
+  "name": "xygamba",
+  "version": "1.0.0",
+  "description": "XYGamba casino site with shared accounts and case battles",
+  "main": "battle-server.js",
+  "scripts": {
+    "start": "node battle-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true
+}
