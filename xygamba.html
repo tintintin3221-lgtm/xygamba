@@ -690,10 +690,33 @@
       background: #151c2c; border: 1px solid #243044; border-radius: 12px; padding: 10px;
       width: 120px; text-align: center; position: relative;
     }
-    .cb-sel-case button {
+    .cb-sel-case > [data-rm] {
       position: absolute; top: 4px; right: 4px; border: none; background: #2a3548; color: #fff;
-      width: 20px; height: 20px; border-radius: 6px; cursor: pointer; font-size: 0.7rem;
+      width: 22px; height: 22px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; z-index: 2;
     }
+    .cb-qty-row {
+      display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px;
+    }
+    .cb-qty-row button {
+      position: static !important; width: 30px; height: 30px; border-radius: 8px;
+      border: 1px solid #3b4a66; background: #1a2336; color: #e8ecf4;
+      font-weight: 900; font-size: 1rem; cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .cb-qty-row button:hover { border-color: var(--accent); background: #243044; }
+    .cb-qty-row .q {
+      min-width: 28px; text-align: center; font-weight: 800; font-size: 1rem; color: #fff;
+    }
+    @keyframes cbSpinItem {
+      0% { transform: rotateY(0deg) scale(0.85); opacity: 0.4; filter: blur(2px); }
+      50% { transform: rotateY(180deg) scale(1.05); opacity: 0.8; filter: blur(0); }
+      100% { transform: rotateY(360deg) scale(0.9); opacity: 0.5; filter: blur(1px); }
+    }
+    .cb-open-item.spinning .big {
+      animation: cbSpinItem 0.45s linear infinite;
+      font-size: 2.6rem;
+    }
+    .cb-open-item.reveal .big { animation: popIn 0.35s ease; }
     .cb-toggle-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 0; border-bottom: 1px solid #1e293b; font-size: 0.85rem; font-weight: 600;
@@ -3732,9 +3755,9 @@
           <div style="font-size:0.72rem;font-weight:700;">${c.name}</div>
           <div style="font-size:0.75rem;color:var(--green);font-weight:800;">$${c.price.toFixed(2)} each</div>
           <div class="cb-qty-row">
-            <button type="button" data-dec="${idx}">−</button>
+            <button type="button" data-dec="${idx}" title="Remove one">-</button>
             <span class="q">${entry.qty}</span>
-            <button type="button" data-inc="${idx}">+</button>
+            <button type="button" data-inc="${idx}" title="Add one">+</button>
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">$${line.toFixed(2)} total</div>
         </div>`;
@@ -3930,13 +3953,14 @@
         const avatar = p ? (p.isBot ? '🤖' : '👤') : '＋';
         let itemHtml;
         if (cur) {
-          itemHtml = `<div class="cb-open-item">
+          itemHtml = `<div class="cb-open-item reveal">
             <div class="big">${cur.emoji}</div>
             <div class="nm">${cur.name}</div>
             <div class="pr">${Number(cur.price).toFixed(2)} $</div>
           </div>`;
         } else if (b.status === 'live') {
-          itemHtml = `<div class="cb-open-item waiting">Opening…</div>`;
+          const spinEmoji = ['📦','✨','💎','🎁','⭐','🔥'][Math.floor(Date.now()/120 + i) % 6];
+          itemHtml = `<div class="cb-open-item spinning"><div class="big">${spinEmoji}</div><div class="nm">Spinning…</div></div>`;
         } else if (p && p.drops && p.drops.length) {
           const last = p.drops[p.drops.length - 1];
           itemHtml = `<div class="cb-open-item">
@@ -4076,18 +4100,24 @@
         // Pick ALL players' drops for this round at once
         const roundDrops = battle.players.map(() => casePickItem(caseDef));
 
-        // Reveal phase: show opening state for everyone
+        // Spin phase — all players show spinning animation together
         cbUpdate(battleId, b => {
           if (!b) return b;
-          b.liveEvent = { round: r + 1, rounds: battle.cases.length, caseName: caseDef.name, simultaneous: true };
+          b.liveEvent = { round: r + 1, rounds: battle.cases.length, caseName: caseDef.name, simultaneous: true, spinning: true };
           b.roundDrops = null;
           b.players.forEach(p => { p.currentDrop = null; });
           return b;
         });
         cbRenderArena();
-        await new Promise(res => setTimeout(res, 350));
+        // Keep re-rendering so spin emojis cycle
+        const spinMs = battle.fastSpin ? 900 : 1800;
+        const spinStart = Date.now();
+        while (Date.now() - spinStart < spinMs) {
+          cbRenderArena();
+          await new Promise(res => setTimeout(res, 120));
+        }
 
-        // Commit all opens together — every client sees every pull
+        // Reveal all opens at once
         cbUpdate(battleId, b => {
           if (!b) return b;
           b.players.forEach((p, pi) => {
