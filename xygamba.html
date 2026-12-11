@@ -2601,29 +2601,6 @@ async function heartbeatAccount() {
     accountsServerOk = false;
   }
 }
-
-
-    const result = await response.json();
-
-    if (result.ok && result.balance != null) {
-      const newBalance = Number(result.balance);
-
-      acc.balance = newBalance;
-      state.balance = newBalance;
-
-      localStorage.setItem('xygamba_v2', JSON.stringify(state));
-
-      updateUI();
-    }
-
-    accountsServerOk = true;
-  } catch (e) {
-    console.error('Heartbeat error:', e);
-    accountsServerOk = false;
-  }
-}
-
-
     // ========== LEVELS / XP ==========
     // Cumulative XP thresholds to REACH each level (level 1 starts at 0)
     const LEVELS = [
