@@ -2484,77 +2484,22 @@
       setTimeout(() => $('#loginUser').focus(), 50);
     }
     function closeAuth() { $('#loginOverlay').classList.remove('open'); }
-    
-async function doAuth() {
-  const u = $('#loginUser').value.trim();
-  const p = $('#loginPass').value;
-
-  if (!u || !p) {
-    $('#loginError').textContent = 'Fill in all fields.';
-    $('#loginError').classList.add('show');
-    return;
-  }
-
-  if (authMode === 'register') {
-    await pullAccountsFromServer();
-
-    if (state.accounts[u]) {
-      $('#loginError').textContent = 'Username taken.';
-      $('#loginError').classList.add('show');
-      return;
-    }
-
-    state.accounts[u] = {
-      pass: p,
-      balance: 0,
-      xp: 0,
-      lastSeen: Date.now()
-    };
-
-    const saved = await pushAccountsToServer();
-
-    if (!saved) {
-      delete state.accounts[u];
-      $('#loginError').textContent =
-        'Could not connect to the server. Please try again.';
-      $('#loginError').classList.add('show');
-      return;
-    }
-
-    state.loggedIn = true;
-    state.username = u;
-    state.balance = 0;
-
-    saveState();
-    heartbeatAccount();
-    updateUI();
-    closeAuth();
-    showToast('Account created: ' + u);
-  }
-}
-    else {
-    await pullAccountsFromServer();
-
-    const acc = state.accounts[u];
-
-    if (!acc || acc.pass !== p) {
-      $('#loginError').textContent = 'Invalid username or password.';
-      $('#loginError').classList.add('show');
-      return;
-    }
-
-    state.loggedIn = true;
-    state.username = u;
-    state.balance = acc.balance || 0;
-    acc.lastSeen = Date.now();
-
-    saveState();
-    await heartbeatAccount();
-    updateUI();
-    closeAuth();
-    showToast('Welcome, ' + u);
-  }
-}
+    function doAuth() {
+      const u = $('#loginUser').value.trim();
+      const p = $('#loginPass').value;
+      if (!u || !p) { $('#loginError').textContent = 'Fill in all fields.'; $('#loginError').classList.add('show'); return; }
+      if (authMode === 'register') {
+        if (state.accounts[u]) { $('#loginError').textContent = 'Username taken.'; $('#loginError').classList.add('show'); return; }
+        state.accounts[u] = { pass: p, balance: 0, xp: 0, lastSeen: Date.now() };
+        state.loggedIn = true; state.username = u; state.balance = 0;
+        saveState(); pushAccountsToServer(); updateUI(); closeAuth(); showToast('Account created: ' + u);
+      } else {
+        const acc = state.accounts[u];
+        if (!acc || acc.pass !== p) { $('#loginError').textContent = 'Invalid username or password.'; $('#loginError').classList.add('show'); return; }
+        state.loggedIn = true; state.username = u; state.balance = acc.balance || 0;
+        acc.lastSeen = Date.now();
+        saveState(); pushAccountsToServer(); heartbeatAccount(); updateUI(); closeAuth(); showToast('Welcome, ' + u);
+      }
     }
     function doLogout() {
       saveState();
