@@ -6725,7 +6725,7 @@ async function renderAdminUsers(targetId) {
       }
       updateUI();
     });
-    setInterval(() => { heartbeatAccount(); }, 1000);
+    setInterval(() => { heartbeatAccount(); }, 15000);
     setInterval(async () => {
       if (state.username === 'admin' && $('#dashboardView') && $('#dashboardView').style.display === 'block') {
         await pullAccountsFromServer();
