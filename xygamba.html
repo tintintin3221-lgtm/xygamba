@@ -2563,6 +2563,7 @@
         return false;
       }
     }    
+
 async function heartbeatAccount() {
   if (!state.loggedIn || !state.username) return;
 
@@ -2580,10 +2581,27 @@ async function heartbeatAccount() {
       })
     });
 
-    if (!response.ok) {
-      console.error('Heartbeat failed:', response.status);
-      return;
+    if (!response.ok) return;
+
+    const result = await response.json();
+
+    if (result.ok && result.balance != null) {
+      const newBalance = Number(result.balance);
+
+      acc.balance = newBalance;
+      state.balance = newBalance;
+
+      localStorage.setItem('xygamba_v2', JSON.stringify(state));
+      updateUI();
     }
+
+    accountsServerOk = true;
+  } catch (e) {
+    console.error('Account refresh failed:', e);
+    accountsServerOk = false;
+  }
+}
+
 
     const result = await response.json();
 
