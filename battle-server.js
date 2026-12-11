@@ -195,14 +195,15 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // Static HTML
-  if (url === '/' || url === '/index.html' || url === '/xygamba.html') {
-    fs.readFile(HTML_FILE, (err, data) => {
-      if (err) return send(res, 500, 'Missing xygamba.html — keep it next to battle-server.js', 'text/plain');
-      send(res, 200, data, 'text/html; charset=utf-8');
-    });
-    return;
-  }
+// Static HTML
+if (url === '/' || url === '/index.html' || url === '/xygamba.html') {
+  fs.readFile(HTML_FILE, (err, data) => {
+    if (err) return send(res, 500, 'Missing xygamba.html — keep it next to battle-server.js', 'text/plain');
+    send(res, 200, data.toString('utf8'), 'text/html; charset=utf-8');
+  });
+  return;
+}
+
 
   send(res, 404, 'Not found', 'text/plain');
 });
