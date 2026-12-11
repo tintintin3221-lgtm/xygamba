@@ -6708,7 +6708,7 @@ async function renderAdminUsers(targetId) {
         await pullAccountsFromServer();
         renderAdminUsers('dashAdminUsersList');
       }
-    }, 10000);
+    }, 2000);
     document.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'refreshAccountsBtn') {
         pullAccountsFromServer().then(() => {
