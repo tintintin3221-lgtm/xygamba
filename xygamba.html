@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>XYGamba — A Better Way to Play</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,6 +15,7 @@
       --red: #ff5c6c; --gold: #f0b429; --pending: #d4a017; --sidebar-w: 240px; --header-h: 64px;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { touch-action: manipulation; }
     body {
       font-family: 'Inter', system-ui, sans-serif; background: var(--bg);
       color: var(--text); min-height: 100vh; overflow-x: hidden;
@@ -1259,11 +1260,37 @@
       max-width: 100vw;
     }
     body.mobile .header {
-      padding: 0 10px;
-      height: 56px;
+      padding: 0 8px;
+      height: auto;
+      min-height: 56px;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+    body.mobile .header-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      gap: 8px;
+    }
+    body.mobile .header-center {
+      position: static !important;
+      transform: none !important;
+      left: auto !important;
+      top: auto !important;
+      order: 3;
+      width: 100%;
+      flex-direction: row;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    body.mobile .header-right {
+      flex: 0 0 auto;
+      gap: 6px;
     }
     body.mobile .nav-tabs { display: none; }
-    body.mobile .logo { font-size: 1.1rem; }
+    body.mobile .logo { font-size: 1.05rem; white-space: nowrap; }
+    body.mobile .logo-icon { width: 28px; height: 28px; font-size: 0.95rem; }
     body.mobile .hero {
       grid-template-columns: 1fr;
       padding: 20px 16px;
@@ -1321,6 +1348,7 @@
     .cb-vreel {
       position: relative; height: 150px; overflow: hidden; border-radius: 12px;
       background: #0a0e14; border: 1px solid #2a3548; width: 100%;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.45);
     }
     .cb-vreel-arrow {
       position: absolute; left: 0; right: 0; top: 50%; height: 0; z-index: 3; pointer-events: none;
@@ -3769,6 +3797,8 @@
       return Math.floor(index / info.teamSize);
     }
     let cbActiveId = null;
+    let cbAnimating = false;
+    let cbSpinCache = null; // { caseId, winners, fastSpin }
     let cbClientId = (state && state.username) ? ('u_' + state.username) : ('c_' + Math.random().toString(36).slice(2, 9));
     let cbServerOk = false;
     let cbSyncTimer = null;
@@ -3813,6 +3843,7 @@
         try { localStorage.setItem(CB_STORE_KEY, JSON.stringify(cbCache)); } catch (e) {}
         cbUpdateSyncBadge();
         if ($('#caseBattlesView') && $('#caseBattlesView').style.display === 'block') {
+          if (cbAnimating) return;
           if (cbActiveId) cbRenderArena();
           else if ($('#cbLobby') && $('#cbLobby').style.display !== 'none') cbRenderLobby();
         }
@@ -4091,14 +4122,21 @@
         const avatar = p ? (p.isBot ? '🤖' : '👤') : '＋';
         let itemHtml;
         if (p && (b.status === 'live' || b.status === 'done' || (p.drops && p.drops.length))) {
-          // Vertical reel container — strip filled/animated by cbAnimateReels
           const result = cur
             ? (cur.emoji + ' ' + cur.name + ' · $' + Number(cur.price).toFixed(2))
             : '';
+          // If we already know the result, show a locked strip centered on the win item
+          let stripInner = '';
+          if (cur) {
+            stripInner = `
+              <div class="cb-vitem"><div class="ve">📦</div><div class="vn">…</div></div>
+              <div class="cb-vitem win"><div class="ve">${cur.emoji}</div><div class="vn">${cur.name}</div><div class="vp">$${Number(cur.price).toFixed(2)}</div></div>
+              <div class="cb-vitem"><div class="ve">✨</div><div class="vn">…</div></div>`;
+          }
           itemHtml = `<div class="cb-vreel" data-player-idx="${i}">
               <div class="cb-vreel-arrow"></div>
               <div class="cb-vreel-line"></div>
-              <div class="cb-vreel-strip" id="cbStrip${i}"></div>
+              <div class="cb-vreel-strip" id="cbStrip${i}" style="${cur ? 'transform:translateY(-45px)' : ''}">${stripInner}</div>
             </div>
             <div class="cb-open-result" id="cbRes${i}">${result}</div>`;
         } else {
@@ -4230,35 +4268,48 @@
       `).join('');
     }
     async function cbAnimateVerticalReels(playerCount, caseDef, winners, fastSpin) {
+      cbAnimating = true;
       const ITEM_H = 70;
       const VIEW_H = 150;
-      const COUNT = 28;
+      const COUNT = 30;
+      const duration = fastSpin ? 1100 : 2400;
       const strips = [];
+
       for (let pi = 0; pi < playerCount; pi++) {
-        const strip = document.getElementById('cbStrip' + pi);
+        let strip = document.getElementById('cbStrip' + pi);
+        // If strip missing, try to ensure arena DOM exists
+        if (!strip) {
+          cbRenderArena();
+          strip = document.getElementById('cbStrip' + pi);
+        }
         if (!strip) continue;
         const built = cbBuildStripItems(caseDef, winners[pi], COUNT);
         strip.className = 'cb-vreel-strip';
         strip.style.transition = 'none';
-        strip.style.transform = 'translateY(0)';
+        strip.style.transform = 'translateY(0px)';
         strip.innerHTML = cbStripHtml(built.items, built.winAt, false);
-        strips.push({ strip, winAt: built.winAt, winner: winners[pi] });
+        // ensure parent visible
+        const reel = strip.closest('.cb-vreel');
+        if (reel) reel.style.display = 'block';
+        strips.push({ strip, winAt: built.winAt });
       }
-      // force layout
-      await new Promise(r => requestAnimationFrame(r));
-      const duration = fastSpin ? 1000 : 2200;
+
+      // Double rAF so browser applies starting transform before transition
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
       strips.forEach(({ strip, winAt }) => {
-        // center of win item at vertical middle of 150px viewport
         const target = -(winAt * ITEM_H - (VIEW_H / 2 - ITEM_H / 2));
-        strip.classList.add(fastSpin ? 'fast' : 'spinning');
+        strip.style.transition = 'transform ' + (duration / 1000) + 's cubic-bezier(0.12, 0.8, 0.15, 1)';
         strip.style.transform = 'translateY(' + target + 'px)';
       });
-      await new Promise(r => setTimeout(r, duration + 50));
-      // highlight winners
+
+      await new Promise(r => setTimeout(r, duration + 80));
+
       strips.forEach(({ strip, winAt }) => {
         const nodes = strip.querySelectorAll('.cb-vitem');
         if (nodes[winAt]) nodes[winAt].classList.add('win');
       });
+      cbAnimating = false;
     }
 
     async function cbRunBattle(battleId) {
@@ -5672,15 +5723,6 @@
     $('#snakesRollBtn').onclick = snakesRoll;
     $('#snakesCashoutBtn').onclick = snakesCashout;
     $('#snakesDiff').onchange = () => { if (!snakesState.active) snakesReset(); };
-    $('#snakesModeManual').onclick = () => {
-      $('#snakesModeManual').classList.add('active');
-      $('#snakesModeAuto').classList.remove('active');
-    };
-    $('#snakesModeAuto').onclick = () => {
-      $('#snakesModeAuto').classList.add('active');
-      $('#snakesModeManual').classList.remove('active');
-      showToast('Auto mode — coming soon');
-    };
 
     // Blackjack
     $('#bjBack').onclick = showHome;
@@ -5813,10 +5855,214 @@
       showToast('Claimed ' + formatMoney(amt) + ' rakeback');
     };
 
-    // Mode toggles visual
-    $$('.mode-toggle').forEach(g => g.querySelectorAll('button').forEach(btn => {
-      btn.onclick = () => { g.querySelectorAll('button').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); };
-    }));
+    // ===== AUTO PLAY =====
+    const autoPlay = { on: false, timer: null, game: null, stop: false };
+
+    function viewVisible(id) {
+      const el = document.getElementById(id);
+      return el && (el.style.display === 'block' || el.classList.contains('open'));
+    }
+    function setModeButtons(group, isAuto) {
+      group.querySelectorAll('button').forEach(b => {
+        const t = (b.textContent || '').toLowerCase();
+        b.classList.toggle('active', isAuto ? t.includes('auto') : t.includes('manual'));
+      });
+    }
+    function isAutoInView(viewId) {
+      const view = document.getElementById(viewId);
+      if (!view) return false;
+      const btn = Array.from(view.querySelectorAll('.mode-toggle button')).find(b => (b.textContent||'').toLowerCase().includes('auto'));
+      return !!(btn && btn.classList.contains('active'));
+    }
+    function stopAutoPlay() {
+      autoPlay.stop = true;
+      autoPlay.on = false;
+      if (autoPlay.timer) { clearTimeout(autoPlay.timer); autoPlay.timer = null; }
+      autoPlay.game = null;
+    }
+    function scheduleAuto(fn, ms) {
+      if (autoPlay.timer) clearTimeout(autoPlay.timer);
+      autoPlay.timer = setTimeout(fn, ms);
+    }
+    async function autoWait(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+    async function runAutoLoop(game) {
+      autoPlay.on = true;
+      autoPlay.stop = false;
+      autoPlay.game = game;
+      showToast('Auto play on — ' + game);
+      while (!autoPlay.stop && autoPlay.on && autoPlay.game === game) {
+        try {
+          if (game === 'mines' && viewVisible('minesView')) {
+            if (!minesState.active) {
+              minesStart();
+              await autoWait(400);
+              // reveal a few tiles then cashout
+              let steps = 0;
+              while (minesState.active && steps < 3 && !autoPlay.stop) {
+                const tiles = Array.from(document.querySelectorAll('#minesGrid .mine-tile:not(.open):not(.mine)'));
+                if (!tiles.length) break;
+                const t = tiles[Math.floor(Math.random() * tiles.length)];
+                const idx = +t.dataset.idx;
+                minesClick(idx);
+                steps++;
+                await autoWait(450);
+              }
+              if (minesState.active) minesCashout();
+            }
+            await autoWait(700);
+          } else if (game === 'tower' && viewVisible('towerView')) {
+            if (!towerState.active) {
+              towerStart();
+              await autoWait(350);
+              let steps = 0;
+              while (towerState.active && steps < 2 && !autoPlay.stop) {
+                const row = towerState.row || 0;
+                const tiles = Array.from(document.querySelectorAll('#towerGrid .tower-tile[data-row="'+row+'"]'));
+                if (!tiles.length) break;
+                const t = tiles[Math.floor(Math.random() * tiles.length)];
+                towerClick(+t.dataset.row, +t.dataset.col);
+                steps++;
+                await autoWait(500);
+              }
+              if (towerState.active) towerCashout();
+            }
+            await autoWait(700);
+          } else if (game === 'coinflip' && viewVisible('coinflipView')) {
+            if (!cfState.active) {
+              cfStart();
+              await autoWait(300);
+            }
+            if (cfState.active && cfState.awaitingFlip) {
+              cfFlip(cfState.side || 'heads');
+              await autoWait(600);
+            }
+            if (cfState.active && !autoPlay.stop) {
+              // cashout after a win streak step
+              if (cfState.flips >= 1) cfCashout();
+            }
+            await autoWait(700);
+          } else if (game === 'keno' && viewVisible('kenoView')) {
+            if (!kenoState.playing) {
+              if (!kenoState.selected || kenoState.selected.size < 1) {
+                // pick random 5
+                kenoState.selected = new Set();
+                while (kenoState.selected.size < 5) kenoState.selected.add(1 + Math.floor(Math.random()*40));
+                kenoRender && kenoRender();
+              }
+              kenoStart();
+            }
+            await autoWait(1800);
+          } else if (game === 'limbo' && viewVisible('limboView')) {
+            limboStart();
+            await autoWait(900);
+          } else if (game === 'snakes' && viewVisible('snakesView')) {
+            if (!snakesState.active) {
+              snakesStart();
+              await autoWait(400);
+            }
+            if (snakesState.active && !snakesState.busy) {
+              snakesRoll();
+              await autoWait(1200);
+              if (snakesState.active && snakesState.mult > 1) snakesCashout();
+            }
+            await autoWait(600);
+          } else if (game === 'hilo' && viewVisible('hiloView')) {
+            if (!hiloState.active) {
+              hiloStart();
+              await autoWait(400);
+            }
+            if (hiloState.active) {
+              // one guess then cashout
+              if (typeof hiloGuess === 'function') hiloGuess('higher');
+              await autoWait(500);
+              if (hiloState.active) hiloCashout();
+            }
+            await autoWait(700);
+          } else if (game === 'cross' && viewVisible('crossView')) {
+            if (!crossState.active) {
+              crossStart();
+              await autoWait(350);
+            }
+            if (crossState.active) {
+              const pad = document.querySelector('#crossRoad .cross-pad:not(.done)');
+              if (pad) crossStep(+pad.dataset.lane);
+              await autoWait(500);
+              if (crossState.active) crossCashout();
+            }
+            await autoWait(700);
+          } else if (game === 'blackjack' && viewVisible('blackjackView')) {
+            if (!bjState.active) {
+              bjDeal();
+              await autoWait(500);
+            }
+            if (bjState.active) {
+              bjStand();
+              await autoWait(600);
+            }
+            await autoWait(700);
+          } else {
+            // view closed
+            break;
+          }
+        } catch (e) {
+          console && console.warn(e);
+          await autoWait(800);
+        }
+        if (state.balance <= 0) {
+          showToast('Auto stopped — no balance');
+          break;
+        }
+      }
+      stopAutoPlay();
+      // reset buttons to manual in current view
+      $$('.mode-toggle').forEach(g => setModeButtons(g, false));
+      showToast('Auto play off');
+    }
+
+    function bindAutoToggles() {
+      $$('.mode-toggle').forEach(g => {
+        g.querySelectorAll('button').forEach(btn => {
+          btn.onclick = () => {
+            const isAuto = (btn.textContent || '').toLowerCase().includes('auto');
+            setModeButtons(g, isAuto);
+            // detect which game view
+            const view = g.closest('.game-view');
+            const id = view ? view.id : '';
+            const map = {
+              minesView: 'mines', towerView: 'tower', coinflipView: 'coinflip',
+              kenoView: 'keno', limboView: 'limbo', snakesView: 'snakes',
+              hiloView: 'hilo', crossView: 'cross', blackjackView: 'blackjack'
+            };
+            const game = map[id];
+            if (!game) return;
+            if (isAuto) {
+              if (autoPlay.on && autoPlay.game === game) return;
+              stopAutoPlay();
+              runAutoLoop(game);
+            } else {
+              if (autoPlay.game === game) stopAutoPlay();
+            }
+          };
+        });
+      });
+      // snakes special ids
+      const snA = $('#snakesModeAuto');
+      const snM = $('#snakesModeManual');
+      if (snA) snA.onclick = () => {
+        $('#snakesModeAuto').classList.add('active');
+        $('#snakesModeManual').classList.remove('active');
+        stopAutoPlay();
+        runAutoLoop('snakes');
+      };
+      if (snM) snM.onclick = () => {
+        $('#snakesModeManual').classList.add('active');
+        $('#snakesModeAuto').classList.remove('active');
+        stopAutoPlay();
+      };
+    }
+    bindAutoToggles();
 
     // Spacebar places bet / continues active game action
     document.addEventListener('keydown', (e) => {
