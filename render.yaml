@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: xygamba
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: "node battle-server.js"
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
