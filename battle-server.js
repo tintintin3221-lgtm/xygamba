@@ -205,15 +205,15 @@ if (url === '/api/accounts/heartbeat' && req.method === 'POST') {
     });
   }
 
-// Serve game images
-const gameImageMatch = url.match(/^\/games\/([a-zA-Z0-9_-]+\.png)$/);
+// Serve Merge 2 symbol images
+const mergeSymbolMatch = url.match(/^\/merge-symbols\/([a-zA-Z0-9_-]+\.png)$/);
 
-if (gameImageMatch) {
-  const imageFile = path.join(__dirname, 'games', gameImageMatch[1]);
+if (mergeSymbolMatch) {
+  const imageFile = path.join(__dirname, 'merge-symbols', mergeSymbolMatch[1]);
 
   fs.readFile(imageFile, (err, data) => {
     if (err) {
-      return send(res, 404, 'Game image not found', 'text/plain');
+      return send(res, 404, 'Merge symbol image not found', 'text/plain');
     }
 
     res.writeHead(200, {
