@@ -225,7 +225,28 @@ if (mergeSymbolMatch) {
 
   return;
 }
+  
+// Serve game images
+const gameImageMatch = url.match(/^\/games\/([a-zA-Z0-9_-]+\.png)$/);
 
+if (gameImageMatch) {
+  const imageFile = path.join(__dirname, 'games', gameImageMatch[1]);
+
+  fs.readFile(imageFile, (err, data) => {
+    if (err) {
+      return send(res, 404, 'Game image not found', 'text/plain');
+    }
+
+    res.writeHead(200, {
+      'Content-Type': 'image/png',
+      'Cache-Control': 'public, max-age=86400'
+    });
+    res.end(data);
+  });
+
+  return;
+}
+  
 // Static HTML
 if (url === '/' || url === '/index.html' || url === '/xygamba.html') {
   fs.readFile(HTML_FILE, (err, data) => {
