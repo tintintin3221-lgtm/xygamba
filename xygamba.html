@@ -3830,7 +3830,7 @@ async function renderAdminUsers(targetId) {
         if (clearing.has(i)) cls += ' clearing';
         if (dropRows && dropRows.has(r)) cls += ' drop';
         const multLabel = m >= 2 ? `<span class="m-mult">×${m}</span>` : '';
-        const icon = t ? (MERGE_ICONS[t] || '❔') : '';
+        const icon = t ? (MERGE_ICONS[t] || '') : '';
         html += `<div class="${cls}" data-i="${i}">${icon}${multLabel}</div>`;
       }
       $('#mergeGrid').innerHTML = html;
