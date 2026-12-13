@@ -4032,16 +4032,24 @@ async function renderAdminUsers(targetId) {
         mergeRender({ dropRows: droppedRows });
         await mergeSleep(240);
       }
-      const scatters = mergeState.grid.filter(t => t === 10).length;
-      if (scatters >= 3 && !mergeState.inBonus) {
-        const award = scatters >= 6 ? 30 : scatters === 5 ? 20 : scatters === 4 ? 15 : 12;
-        mergeState.freeSpins += award;
-        mergeState.sticky = true;
-        $('#mergeStatus').textContent = scatters + ' Scatters! +' + award + ' Free Spins';
-      } else if (scatters >= 3 && mergeState.inBonus) {
-        mergeState.freeSpins += 5; // retrigger
-        $('#mergeStatus').textContent = 'Retrigger! +5 Free Spins';
-      }
+      
+const scatters = mergeState.grid.filter(t => t === 10).length;
+
+if (scatters >= 3 && !mergeState.inBonus) {
+  const award = scatters >= 6 ? 30 : scatters === 5 ? 20 : scatters === 4 ? 15 : 12;
+  mergeState.freeSpins += award;
+  mergeState.sticky = true;
+  $('#mergeStatus').textContent = scatters + ' Scatters! +' + award + ' Free Spins';
+}
+
+// 3 or more rainbow stars retrigger 5 free spins during the bonus
+const rainbowStars = mergeState.grid.filter(t => t === 9).length;
+
+if (rainbowStars >= 3 && mergeState.inBonus) {
+  mergeState.freeSpins += 5;
+  $('#mergeStatus').textContent = 'RAINBOW RETRIGGER! +5 FREE SPINS';
+}
+
       return spinWin;
     }
     async function mergeRunOneBoard(bet, opts) {
