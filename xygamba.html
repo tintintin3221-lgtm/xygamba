@@ -3759,16 +3759,16 @@ async function renderAdminUsers(targetId) {
     const MERGE_ROWS = 6, MERGE_COLS = 6;
     // progression: oval → triangle → green → yellow → hex → red → heart → diamond → rainbow → scatter
     const MERGE_ICONS = {
-      1:'🟣', // purple oval
-      2:'🔵', // blue triangle-ish
-      3:'🟢', // green diamond
-      4:'🟡', // yellow square
-      5:'🟠', // orange hex
-      6:'🔴', // red gem
-      7:'💗', // pink heart
-      8:'💜', // purple diamond
-      9:'🌈', // rainbow / bomb path
-      10:'🌟' // scatter
+  1: '<img src="merge-symbols/purple-oval.png">',
+  2: '<img src="merge-symbols/blue-triangle.png">',
+  3: '<img src="merge-symbols/green-diamond.png">',
+  4: '<img src="merge-symbols/yellow-square.png">',
+  5: '<img src="merge-symbols/orange-hex.png">',
+  6: '<img src="merge-symbols/red-gem.png">',
+  7: '<img src="merge-symbols/pink-heart.png">',
+  8: '<img src="merge-symbols/purple-diamond.png">',
+  9: '<img src="merge-symbols/rainbow-star.png">',
+  10: '<img src="merge-symbols/scatter-bomb.png">'
     };
     // Screenshot USD pays are for $0.25 bet. Mult = usd/0.25 so payout = bet * mult.
     // At $0.25 matches table; $0.50 = 2× table values, etc.
